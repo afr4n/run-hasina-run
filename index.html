@@ -1,66 +1,102 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="bn">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>RUN HASINA RUN!</title>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#07101b">
+<title>RUN HASINA RUN! — Real Photo Edition</title>
 <style>
-*{box-sizing:border-box}
-body{margin:0;background:#101827;color:white;font-family:Arial;overflow:hidden}
-canvas{width:100vw;height:100dvh;display:block}
-#hud{position:fixed;top:12px;left:12px;right:12px;display:flex;justify-content:space-between;font-weight:bold;font-size:18px}
-#controls{position:fixed;bottom:20px;left:0;right:0;display:flex;justify-content:space-around}
-button{padding:16px;border:2px solid white;border-radius:18px;background:#172b45;color:white;font-size:20px;font-weight:bold}
-#start{position:fixed;inset:0;background:#07111eee;display:flex;align-items:center;justify-content:center;flex-direction:column;text-align:center}
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#07101b;color:#fff;font-family:system-ui,Arial}
+canvas{display:block;width:100vw;height:100dvh;touch-action:none}
+#hud{position:fixed;top:env(safe-area-inset-top,8px);left:0;right:0;padding:10px 13px;display:flex;justify-content:space-between;gap:8px;pointer-events:none;font-weight:800;text-shadow:0 2px 5px #000}
+.pill{background:#07101be8;border:1px solid #ffffff55;border-radius:14px;padding:8px 12px;font-size:14px}
+#title{position:fixed;top:64px;left:50%;transform:translateX(-50%);font-size:clamp(17px,4vw,27px);font-weight:1000;white-space:nowrap;background:#a20e1c;padding:8px 18px;border-radius:10px;box-shadow:0 4px 18px #0008}
+#controls{position:fixed;bottom:calc(12px + env(safe-area-inset-bottom));left:0;right:0;display:flex;justify-content:space-between;padding:0 16px;pointer-events:none}
+.pad{display:flex;gap:8px;pointer-events:auto}
+button{border:1px solid #ffffff88;background:#101e31eF;color:#fff;border-radius:16px;padding:14px 16px;font-size:17px;font-weight:900;box-shadow:0 4px 14px #0008;min-width:58px}
+button:active{transform:scale(.95);background:#24517b}
+#overlay{position:fixed;inset:0;background:linear-gradient(#06101bdc,#06101bf2);display:flex;align-items:center;justify-content:center;padding:22px;text-align:center}
+.panel{width:min(440px,100%);background:#101d2e;border:1px solid #ffffff44;border-radius:22px;padding:24px;box-shadow:0 18px 60px #000b}
+.panel h1{font-size:clamp(28px,8vw,42px);margin:0 0 8px;color:#ffdf4c}
+.panel p{line-height:1.55;color:#d8e3f2}
+#portraits{display:flex;justify-content:center;gap:7px;margin:14px 0}
+#portraits img{width:48px;height:48px;border-radius:50%;object-fit:cover;border:2px solid #fff8}
+.small{font-size:11px;color:#aebdd0}
+#toast{position:fixed;left:50%;top:48%;transform:translate(-50%,-50%);font-size:25px;font-weight:900;text-shadow:0 3px 8px #000;pointer-events:none}
 </style>
 </head>
 <body>
 <canvas id="game"></canvas>
-<div id="hud"><span>🪙 <b id="score">0</b></span><span>RUN HASINA RUN!</span><span id="best">🏆 0</span></div>
+<div id="hud"><div class="pill">🪙 <span id="score">0</span></div><div class="pill">DISTANCE <span id="dist">0</span> m</div><div class="pill">🏆 <span id="best">0</span></div></div>
+<div id="title">RUN HASINA RUN!</div>
 <div id="controls">
-<button onclick="move(-1)">◀</button>
-<button onclick="jump()">JUMP</button>
-<button onclick="move(1)">▶</button>
-<button onclick="slide()">SLIDE</button>
+ <div class="pad"><button id="left">◀</button><button id="right">▶</button></div>
+ <div class="pad"><button id="slide">SLIDE</button><button id="jump">JUMP</button></div>
 </div>
-<div id="start">
-<h1>RUN HASINA RUN!</h1>
-<p>৩ লেনের Endless Runner Game</p>
-<button onclick="begin()">START GAME</button>
-</div>
+<div id="toast"></div>
+<div id="overlay"><div class="panel">
+<h1 id="headline">RUN HASINA RUN!</h1>
+<p id="desc">আসল প্রকাশিত ছবির মুখ ব্যবহার করে তৈরি ফ্যান-মেড রানার গেম। বাধা এড়িয়ে লেন বদলাও, লাফাও এবং কয়েন সংগ্রহ করো।</p>
+<div id="portraits"></div>
+<button id="start" style="background:#b71929;width:100%;font-size:20px">▶ START GAME</button>
+<p class="small">ছবিগুলো তাদের প্রকাশক/উৎসের সার্ভার থেকে লোড হয়; ইন্টারনেট সংযোগ প্রয়োজন।</p>
+</div></div>
 <script>
-const c=document.getElementById('game'),ctx=c.getContext('2d');
-let lane=1,score=0,best=+(localStorage.best||0);
-let obstacles=[],running=false,jumping=0,sliding=0,last=0;
-document.getElementById('best').textContent='🏆 '+best;
-function resize(){c.width=innerWidth*devicePixelRatio;c.height=innerHeight*devicePixelRatio}
-resize();onresize=resize;
+const SOURCES=[
+ {name:"Sheikh Hasina",url:"https://www.parliament.gov.bd/about/leaders/pm.jpg"},
+ {name:"Nahid Islam",url:"https://media.prothomalo.com/prothomalo-bangla/2025-10-20/thib1bnj/Untitled_6.jpg?auto=format%2Ccompress&fit=max&h=675&w=1200"},
+ {name:"Hasnat Abdullah",url:"https://media.prothomalo.com/prothomalo-english/2024-11-20/5h78np98/Hasnat-Abdullah.webp?ar=40%3A21&auto=format%2Ccompress&mode=crop&ogImage=true&overlay=&overlay_position=bottom&overlay_width_pct=1&rect=0%2C0%2C800%2C420&w=1200"},
+ {name:"Nasiruddin Patwary",url:"https://media.prothomalo.com/prothomalo-bangla/2025-11-11/d2v2o660/Nasiruddin-Patwary.jpg"},
+ {name:"Dr. Shafiqur Rahman",url:"https://www.jamaat-e-islami.org/leadership_image/l/1_Dr.-Shafiqur-Rahman_Web.png"}
+];
+const imgs=SOURCES.map(s=>{let i=new Image();i.src=s.url;return i});
+document.getElementById("portraits").innerHTML=SOURCES.map((s,i)=>`<img src="${s.url}" alt="${s.name}" title="${s.name}">`).join("");
+const c=document.getElementById("game"),ctx=c.getContext("2d");
+let W=0,H=0,dpr=1,playing=false,lane=1,score=0,best=+(localStorage.rhBest||0),distance=0,items=[],lastSpawn=0,lastTime=0,jumpT=0,slideT=0,speed=1;
+document.getElementById("best").textContent=best;
+function resize(){dpr=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;c.width=W*dpr;c.height=H*dpr;ctx.setTransform(dpr,0,0,dpr,0,0)}
+addEventListener("resize",resize);resize();
+function laneX(n,y){let k=y/H;let roadW=W*(.22+.75*k);let cx=W/2;return cx+(n-1)*roadW*.29}
+function button(id,fn){document.getElementById(id).addEventListener("pointerdown",e=>{e.preventDefault();fn()})}
 function move(n){lane=Math.max(0,Math.min(2,lane+n))}
-function jump(){jumping=25}
-function slide(){sliding=20}
-function begin(){score=0;obstacles=[];lane=1;running=true;document.getElementById('start').style.display='none';requestAnimationFrame(loop)}
-function loop(t){
-if(!running)return;
-ctx.setTransform(devicePixelRatio,0,0,devicePixelRatio,0,0);
-let w=innerWidth,h=innerHeight;
-ctx.fillStyle='#253d32';ctx.fillRect(0,0,w,h);
-ctx.fillStyle='#30343b';ctx.beginPath();ctx.moveTo(w*.2,0);ctx.lineTo(w*.8,0);ctx.lineTo(w,h);ctx.lineTo(0,h);ctx.fill();
-ctx.strokeStyle='#eee';ctx.setLineDash([25,25]);ctx.lineWidth=3;
-for(let i=1;i<3;i++){ctx.beginPath();ctx.moveTo(w*(.2+i*.2),0);ctx.lineTo(w*(i/3),h);ctx.stroke()}
-ctx.setLineDash([]);
-if(t-last>850){obstacles.push({lane:Math.floor(Math.random()*3),y:-60});last=t}
-obstacles.forEach(o=>{o.y+=5;ctx.font='42px Arial';ctx.fillText('🚧',w*(.25+o.lane*.25),o.y)});
-obstacles=obstacles.filter(o=>o.y<h+50);
-let x=w*(.25+lane*.25),y=h*.76-(jumping>0?jumping*3:0);
-ctx.font='65px Arial';ctx.textAlign='center';ctx.fillText('🏃‍♀️',x,y);
-if(jumping>0)jumping--;if(sliding>0)sliding--;
-score++;
-document.getElementById('score').textContent=score;
-if(score>best){best=score;localStorage.best=best;document.getElementById('best').textContent='🏆 '+best}
-for(let o of obstacles)if(o.lane===lane&&o.y>h*.69&&o.y<h*.80&&jumping===0&&sliding===0){running=false;document.getElementById('start').style.display='flex';document.querySelector('#start h1').textContent='GAME OVER!';document.querySelector('#start p').textContent='Score: '+score;return}
-requestAnimationFrame(loop)
+button("left",()=>move(-1));button("right",()=>move(1));button("jump",()=>{if(jumpT<=0)jumpT=650});button("slide",()=>slideT=550);
+addEventListener("keydown",e=>{if(e.key==="ArrowLeft"||e.key==="a")move(-1);if(e.key==="ArrowRight"||e.key==="d")move(1);if(e.key===" "||e.key==="ArrowUp")jumpT=650;if(e.key==="ArrowDown")slideT=550});
+let touchX=null;c.addEventListener("touchstart",e=>{touchX=e.touches[0].clientX},{passive:true});c.addEventListener("touchend",e=>{if(touchX===null)return;let dx=e.changedTouches[0].clientX-touchX;if(Math.abs(dx)>25)move(dx>0?1:-1);touchX=null},{passive:true});
+function start(){score=0;distance=0;lane=1;items=[];speed=1;playing=true;lastSpawn=0;lastTime=0;document.getElementById("overlay").style.display="none";requestAnimationFrame(loop)}
+document.getElementById("start").onclick=start;
+function drawRoad(){
+ let g=ctx.createLinearGradient(0,0,0,H);g.addColorStop(0,"#284b43");g.addColorStop(1,"#14251f");ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
+ // city blocks and skyline
+ for(let i=0;i<10;i++){let x=(i*137+((distance*.15)%137))-30;let bh=55+(i*37)%100;ctx.fillStyle=i%2?"#243849":"#344354";ctx.fillRect(x,100-bh*.25,48,bh)}
+ let top=W*.29,bottom=W*1.08;
+ ctx.fillStyle="#30343b";ctx.beginPath();ctx.moveTo(W/2-top/2,0);ctx.lineTo(W/2+top/2,0);ctx.lineTo(W/2+bottom/2,H);ctx.lineTo(W/2-bottom/2,H);ctx.closePath();ctx.fill();
+ ctx.strokeStyle="#f5e9b5";ctx.lineWidth=3;ctx.setLineDash([22,24]);
+ for(let n=0;n<2;n++){ctx.beginPath();ctx.moveTo(W/2+(n-.5)*top/3,0);ctx.lineTo(W/2+(n-.5)*bottom/3,H);ctx.stroke()}ctx.setLineDash([]);
+ // road edge
+ ctx.strokeStyle="#d7d0b1";ctx.lineWidth=5;ctx.beginPath();ctx.moveTo(W/2-top/2,0);ctx.lineTo(W/2-bottom/2,H);ctx.moveTo(W/2+top/2,0);ctx.lineTo(W/2+bottom/2,H);ctx.stroke();
 }
-onkeydown=e=>{if(e.key==='ArrowLeft')move(-1);if(e.key==='ArrowRight')move(1);if(e.key===' ')jump();if(e.key==='ArrowDown')slide()};
+function drawPhoto(img,x,y,size,slide=false){
+ ctx.save();ctx.shadowColor="#0009";ctx.shadowBlur=15;ctx.fillStyle="#111";ctx.beginPath();ctx.roundRect(x-size*.42,y-size*.95,size*.84,size*1.15,18);ctx.fill();ctx.shadowBlur=0;
+ if(img&&img.complete&&img.naturalWidth){ctx.save();ctx.beginPath();ctx.roundRect(x-size*.34,y-size*.88,size*.68,size*.68,100);ctx.clip();ctx.drawImage(img,x-size*.34,y-size*.88,size*.68,size*.68);ctx.restore()}
+ else{ctx.fillStyle="#d6bd9a";ctx.beginPath();ctx.arc(x,y-size*.55,size*.25,0,Math.PI*2);ctx.fill()}
+ ctx.fillStyle="#193a59";ctx.beginPath();ctx.roundRect(x-size*.32,y-size*.18,size*.64,size*.32,10);ctx.fill();
+ ctx.restore();
+}
+function spawn(){let laneN=Math.floor(Math.random()*3);items.push({lane:laneN,y:-30,type:Math.random()<.72?"block":"coin"})}
+function loop(t){
+ if(!playing)return;let dt=Math.min(40,t-(lastTime||t));lastTime=t;speed=Math.min(2.3,1+distance/1800);distance+=dt*.018*speed;score+=Math.floor(dt*.012);
+ document.getElementById("score").textContent=score;document.getElementById("dist").textContent=Math.floor(distance);
+ drawRoad();
+ if(t-lastSpawn>Math.max(470,1000/speed)){spawn();lastSpawn=t}
+ items.forEach(o=>{o.y+=dt*.34*speed;let x=laneX(o.lane,o.y),s=24+o.y/H*40;if(o.type==="coin"){ctx.font=`${s}px Arial`;ctx.textAlign="center";ctx.fillText("🪙",x,o.y)}else{ctx.font=`${s}px Arial`;ctx.textAlign="center";ctx.fillText("🚧",x,o.y)}});
+ let py=H*.79;if(jumpT>0){jumpT-=dt;py-=Math.sin((650-jumpT)/650*Math.PI)*H*.18}if(slideT>0)slideT-=dt;
+ let px=laneX(lane,H);drawPhoto(imgs[0],px,py,Math.min(110,W*.25),slideT>0);
+ items=items.filter(o=>{if(o.y>H*.70&&o.y<H*.86&&o.lane===lane){if(o.type==="coin"){score+=25;return false}else if(jumpT<=0&&slideT<=0){gameOver();return false}}return o.y<H+60});
+ // chaser portraits strip at top edge of road
+ for(let i=1;i<5;i++){let im=imgs[i];if(im.complete&&im.naturalWidth){ctx.globalAlpha=.78;ctx.beginPath();ctx.arc(W*(.12+(i-1)*.07),H*.20,18,0,Math.PI*2);ctx.clip();ctx.drawImage(im,W*(.12+(i-1)*.07)-18,H*.20-18,36,36);ctx.globalAlpha=1;ctx.beginPath();ctx.arc(W*(.12+(i-1)*.07),H*.20,18,0,Math.PI*2);ctx.strokeStyle="#fff";ctx.stroke()}}
+ if(score>best){best=score;localStorage.rhBest=best;document.getElementById("best").textContent=best}
+ requestAnimationFrame(loop)
+}
+function gameOver(){playing=false;document.getElementById("headline").textContent="GAME OVER";document.getElementById("desc").textContent="তোমার স্কোর: "+score+" — আবার চেষ্টা করো!";document.getElementById("start").textContent="↻ PLAY AGAIN";document.getElementById("overlay").style.display="flex"}
 </script>
-</body>
-</html>
+</body></html>
