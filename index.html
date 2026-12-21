@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>RUN HASINA RUN!</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#101827;color:white;font-family:Arial;overflow:hidden}
+canvas{width:100vw;height:100dvh;display:block}
+#hud{position:fixed;top:12px;left:12px;right:12px;display:flex;justify-content:space-between;font-weight:bold;font-size:18px}
+#controls{position:fixed;bottom:20px;left:0;right:0;display:flex;justify-content:space-around}
+button{padding:16px;border:2px solid white;border-radius:18px;background:#172b45;color:white;font-size:20px;font-weight:bold}
+#start{position:fixed;inset:0;background:#07111eee;display:flex;align-items:center;justify-content:center;flex-direction:column;text-align:center}
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<div id="hud"><span>🪙 <b id="score">0</b></span><span>RUN HASINA RUN!</span><span id="best">🏆 0</span></div>
+<div id="controls">
+<button onclick="move(-1)">◀</button>
+<button onclick="jump()">JUMP</button>
+<button onclick="move(1)">▶</button>
+<button onclick="slide()">SLIDE</button>
+</div>
+<div id="start">
+<h1>RUN HASINA RUN!</h1>
+<p>৩ লেনের Endless Runner Game</p>
+<button onclick="begin()">START GAME</button>
+</div>
+<script>
+const c=document.getElementById('game'),ctx=c.getContext('2d');
+let lane=1,score=0,best=+(localStorage.best||0);
+let obstacles=[],running=false,jumping=0,sliding=0,last=0;
+document.getElementById('best').textContent='🏆 '+best;
+function resize(){c.width=innerWidth*devicePixelRatio;c.height=innerHeight*devicePixelRatio}
+resize();onresize=resize;
+function move(n){lane=Math.max(0,Math.min(2,lane+n))}
+function jump(){jumping=25}
+function slide(){sliding=20}
+function begin(){score=0;obstacles=[];lane=1;running=true;document.getElementById('start').style.display='none';requestAnimationFrame(loop)}
+function loop(t){
+if(!running)return;
+ctx.setTransform(devicePixelRatio,0,0,devicePixelRatio,0,0);
+let w=innerWidth,h=innerHeight;
+ctx.fillStyle='#253d32';ctx.fillRect(0,0,w,h);
+ctx.fillStyle='#30343b';ctx.beginPath();ctx.moveTo(w*.2,0);ctx.lineTo(w*.8,0);ctx.lineTo(w,h);ctx.lineTo(0,h);ctx.fill();
+ctx.strokeStyle='#eee';ctx.setLineDash([25,25]);ctx.lineWidth=3;
+for(let i=1;i<3;i++){ctx.beginPath();ctx.moveTo(w*(.2+i*.2),0);ctx.lineTo(w*(i/3),h);ctx.stroke()}
+ctx.setLineDash([]);
+if(t-last>850){obstacles.push({lane:Math.floor(Math.random()*3),y:-60});last=t}
+obstacles.forEach(o=>{o.y+=5;ctx.font='42px Arial';ctx.fillText('🚧',w*(.25+o.lane*.25),o.y)});
+obstacles=obstacles.filter(o=>o.y<h+50);
+let x=w*(.25+lane*.25),y=h*.76-(jumping>0?jumping*3:0);
+ctx.font='65px Arial';ctx.textAlign='center';ctx.fillText('🏃‍♀️',x,y);
+if(jumping>0)jumping--;if(sliding>0)sliding--;
+score++;
+document.getElementById('score').textContent=score;
+if(score>best){best=score;localStorage.best=best;document.getElementById('best').textContent='🏆 '+best}
+for(let o of obstacles)if(o.lane===lane&&o.y>h*.69&&o.y<h*.80&&jumping===0&&sliding===0){running=false;document.getElementById('start').style.display='flex';document.querySelector('#start h1').textContent='GAME OVER!';document.querySelector('#start p').textContent='Score: '+score;return}
+requestAnimationFrame(loop)
+}
+onkeydown=e=>{if(e.key==='ArrowLeft')move(-1);if(e.key==='ArrowRight')move(1);if(e.key===' ')jump();if(e.key==='ArrowDown')slide()};
+</script>
+</body>
+</html>
