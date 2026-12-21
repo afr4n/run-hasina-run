@@ -1,1 +1,121 @@
-# run-hasina-run
+<!doctype html>
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#10152b">
+<title>RUN HASINA RUN! — Political Satire Runner</title>
+<style>
+:root{color-scheme:dark;--bg:#0c1022;--panel:#171e38;--cyan:#55e6ff;--pink:#ff5b9d;--gold:#ffd166}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 50% 0,#202b53,#0c1022 65%);font-family:system-ui,-apple-system,"Noto Sans Bengali",sans-serif;color:#fff;min-height:100vh;display:grid;place-items:center;padding:16px}
+.wrap{width:min(960px,100%)}header{text-align:center;margin-bottom:12px}h1{margin:0;font-size:clamp(28px,6vw,48px);letter-spacing:1px;color:var(--gold);text-shadow:0 3px 0 #713b54,0 0 24px #ffb34755}header p{margin:6px 0;color:#c7d2fe}
+.panel{background:#111831;border:1px solid #52618c88;border-radius:22px;padding:12px;box-shadow:0 20px 70px #0008}
+.hud{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:4px 4px 12px;flex-wrap:wrap}.stat{background:#202a4a;padding:8px 13px;border-radius:12px;font-weight:800}.stat b{color:var(--cyan)}
+canvas{width:100%;display:block;border-radius:14px;background:#9bd7e8;touch-action:none}
+.controls{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:12px;flex-wrap:wrap}.hint{font-size:13px;color:#c7d2fe;line-height:1.6}.buttons{display:flex;gap:8px}.btn{border:0;border-radius:12px;padding:12px 18px;font-weight:900;color:#111831;background:var(--gold);cursor:pointer}.btn.secondary{background:#33416c;color:#fff}.touch{display:flex;gap:8px}.touch button{width:58px;height:52px;border:1px solid #8294c7;background:#26345d;color:white;border-radius:14px;font-size:22px;font-weight:900;touch-action:none}
+.overlay{position:fixed;inset:0;background:#070b19bb;display:grid;place-items:center;padding:20px}.modal{max-width:430px;width:100%;text-align:center;background:#171e38;border:1px solid #7183b8;border-radius:22px;padding:26px;box-shadow:0 20px 70px #0009}.modal h2{color:var(--gold);font-size:30px;margin:0 0 8px}.modal p{color:#d6def7;line-height:1.6}.modal .btn{margin-top:8px}.hidden{display:none}
+footer{text-align:center;color:#9eabd1;font-size:12px;margin:12px 0 0}
+@media(max-width:560px){body{padding:8px}.panel{padding:8px;border-radius:16px}.hint{width:100%;order:2}.controls{justify-content:center}.buttons{flex:1}.buttons .btn{flex:1;padding:12px 8px}.touch{justify-content:center;width:100%}.touch button{flex:1;max-width:90px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header><h1>RUN HASINA RUN!</h1><p>একটি কাল্পনিক রাজনৈতিক ব্যঙ্গধর্মী রানার গেম</p></header>
+<div class="panel">
+  <div class="hud"><div class="stat">স্কোর: <b id="score">0</b></div><div class="stat">সেরা: <b id="best">0</b></div><div class="stat">গতি: <b id="speed">1x</b></div></div>
+  <canvas id="game" width="900" height="480" aria-label="Endless runner game"></canvas>
+  <div class="controls">
+    <div class="hint">কিবোর্ড: ← → লেন বদল, ↑ / Space লাফ। মোবাইলে নিচের বোতাম ব্যবহার করো।</div>
+    <div class="buttons"><button class="btn" id="start">গেম শুরু</button><button class="btn secondary" id="pause">Pause</button></div>
+    <div class="touch"><button id="left" aria-label="বামে">◀</button><button id="jump" aria-label="লাফ">⬆</button><button id="right" aria-label="ডানে">▶</button></div>
+  </div>
+</div>
+<footer>চরিত্রগুলো কার্টুনধর্মী কাল্পনিক উপস্থাপনা; এটি বাস্তব ঘটনার দৃশ্য নয়।</footer>
+</div>
+<div class="overlay" id="intro"><div class="modal"><h2>RUN HASINA RUN!</h2><p>শেখ হাসিনাকে নিয়ন্ত্রণ করে তিনটি লেনের মধ্যে দৌড়াও, বাধা এড়িয়ে চলো। পেছনে চারজন কার্টুন চরিত্র ধাওয়া করছে। যতক্ষণ টিকে থাকবে, তত স্কোর!</p><button class="btn" id="play">খেলা শুরু করো</button></div></div>
+<div class="overlay hidden" id="over"><div class="modal"><h2>GAME OVER!</h2><p>তোমার স্কোর: <b id="finalScore">0</b></p><p id="message">আরেকবার চেষ্টা করবে?</p><button class="btn" id="again">আবার খেলো</button></div></div>
+<script>
+(()=>{
+const canvas=document.getElementById('game'),ctx=canvas.getContext('2d');
+const scoreEl=document.getElementById('score'),bestEl=document.getElementById('best'),speedEl=document.getElementById('speed');
+const intro=document.getElementById('intro'),over=document.getElementById('over');
+let best=Number(localStorage.getItem('rhs_best')||0);bestEl.textContent=best;
+let running=false,paused=false,score=0,speed=1,frame=0,spawn=0,obstacles=[],lane=1,playerY=0,vy=0,duck=0;
+const lanes=[300,450,600],ground=390;
+const chasers=[{name:'নাহিদ ইসলাম',color:'#31b7a5',shirt:'#fff'},{name:'হাসনাত আব্দুল্লাহ',color:'#d18b45',shirt:'#19385b'},{name:'নাসিরুদ্দিন পাটোয়ারী',color:'#8d74d8',shirt:'#f5f0ff'},{name:'ডা. শফিকুর রহমান',color:'#4d9b69',shirt:'#fff'}];
+function rounded(x,y,w,h,r,color){ctx.fillStyle=color;ctx.beginPath();ctx.roundRect(x,y,w,h,r);ctx.fill()}
+function drawPerson(x,y,scale,color,shirt,label,isPlayer=false){
+ ctx.save();ctx.translate(x,y);ctx.scale(scale,scale);
+ // shadow
+ ctx.fillStyle='#15233a44';ctx.beginPath();ctx.ellipse(0,3,28,8,0,0,Math.PI*2);ctx.fill();
+ // legs
+ ctx.strokeStyle='#26324a';ctx.lineWidth=9;ctx.lineCap='round';
+ ctx.beginPath();ctx.moveTo(-8,-22);ctx.lineTo(-13,-2);ctx.moveTo(8,-22);ctx.lineTo(15,-2);ctx.stroke();
+ // torso
+ rounded(-19,-65,38,45,10,shirt);
+ // arms
+ ctx.strokeStyle=shirt;ctx.lineWidth=8;ctx.beginPath();ctx.moveTo(-16,-56);ctx.lineTo(-29,-39);ctx.moveTo(16,-56);ctx.lineTo(28,-42);ctx.stroke();
+ // head
+ ctx.fillStyle='#c98d68';ctx.beginPath();ctx.arc(0,-78,17,0,Math.PI*2);ctx.fill();
+ // hair / scarf accent
+ ctx.fillStyle=color;ctx.beginPath();ctx.arc(0,-85,17,Math.PI,Math.PI*2);ctx.fill();
+ ctx.fillRect(-16,-84,32,5);
+ // face
+ ctx.fillStyle='#29212a';ctx.beginPath();ctx.arc(-6,-79,1.8,0,Math.PI*2);ctx.arc(6,-79,1.8,0,Math.PI*2);ctx.fill();
+ ctx.strokeStyle='#7a3e39';ctx.lineWidth=1.7;ctx.beginPath();ctx.arc(0,-73,5,.2,Math.PI-.2);ctx.stroke();
+ if(isPlayer){ctx.fillStyle='#ffe08a';ctx.font='bold 12px system-ui';ctx.textAlign='center';ctx.fillText('তুমি',0,-108)}
+ ctx.restore();
+}
+function drawBackground(){
+ const g=ctx.createLinearGradient(0,0,0,480);g.addColorStop(0,'#9de0ee');g.addColorStop(.55,'#d5f1e9');g.addColorStop(.56,'#8bc47e');g.addColorStop(1,'#4c8a59');ctx.fillStyle=g;ctx.fillRect(0,0,900,480);
+ // skyline
+ for(let i=0;i<12;i++){let x=i*82-((frame*0.5)%82);let h=65+(i*37%80);rounded(x,205-h,52,h,5,['#718da8','#8e9eb2','#6c839d'][i%3]);for(let wy=220-h;wy<200;wy+=18)for(let wx=x+9;wx<x+45;wx+=15){ctx.fillStyle='#ffe8a3';ctx.fillRect(wx,wy,6,7)}}
+ // road
+ ctx.fillStyle='#555b68';ctx.beginPath();ctx.moveTo(185,190);ctx.lineTo(715,190);ctx.lineTo(850,480);ctx.lineTo(50,480);ctx.closePath();ctx.fill();
+ ctx.strokeStyle='#f8f1c8';ctx.lineWidth=5;ctx.setLineDash([24,22]);ctx.lineDashOffset=-frame*5;ctx.beginPath();ctx.moveTo(365,195);ctx.lineTo(330,480);ctx.moveTo(535,195);ctx.lineTo(570,480);ctx.stroke();ctx.setLineDash([]);
+ // road edges
+ ctx.strokeStyle='#fff';ctx.lineWidth=5;ctx.beginPath();ctx.moveTo(185,190);ctx.lineTo(50,480);ctx.moveTo(715,190);ctx.lineTo(850,480);ctx.stroke();
+}
+function drawChasers(){
+ chasers.forEach((c,i)=>{let x=240+i*140;let y=210+Math.sin(frame*.08+i)*4;drawPerson(x,y,.52,c.color,c.shirt,c.name);ctx.fillStyle='#18223c';ctx.font='bold 13px system-ui';ctx.textAlign='center';ctx.fillText(c.name,x,145+i%2*12)});
+ // chase motion lines
+ ctx.strokeStyle='#fff8';ctx.lineWidth=3;for(let i=0;i<5;i++){let x=80+i*25;let y=260+(i%3)*22;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x-25,y);ctx.stroke()}
+}
+function drawObstacle(o){
+ let x=lanes[o.lane],y=o.y;
+ if(o.type==='barrier'){rounded(x-35,y-25,70,30,6,'#f3a33b');ctx.strokeStyle='#fff';ctx.lineWidth=7;ctx.beginPath();ctx.moveTo(x-25,y-20);ctx.lineTo(x-10,y+2);ctx.moveTo(x+5,y-20);ctx.lineTo(x+20,y+2);ctx.stroke()}
+ else if(o.type==='cone'){ctx.fillStyle='#ff783d';ctx.beginPath();ctx.moveTo(x,y-35);ctx.lineTo(x-24,y+12);ctx.lineTo(x+24,y+12);ctx.closePath();ctx.fill();rounded(x-28,y+9,56,8,3,'#f5e7d0')}
+ else{rounded(x-34,y-30,68,45,8,'#7c93a9');ctx.fillStyle='#d9f2ff';ctx.fillRect(x-22,y-21,44,14)}
+}
+function draw(){
+ drawBackground();drawChasers();
+ obstacles.forEach(drawObstacle);
+ const x=lanes[lane],y=ground-playerY;
+ drawPerson(x,y,.92,'#e6b85c','#f1e6d0','',true);
+ // bottom labels
+ ctx.fillStyle='#17213b';ctx.font='bold 15px system-ui';ctx.textAlign='center';ctx.fillText('বামে',300,455);ctx.fillText('মাঝে',450,455);ctx.fillText('ডানে',600,455);
+ if(!running&&!paused){ctx.fillStyle='#111a2dcc';ctx.fillRect(0,0,900,480);ctx.fillStyle='#fff';ctx.font='bold 28px system-ui';ctx.fillText('গেম শুরু করতে বোতাম চাপো',450,245)}
+}
+function move(dir){if(!running)return;lane=Math.max(0,Math.min(2,lane+dir))}
+function jump(){if(!running)return;if(playerY<=1){vy=15}}
+function endGame(){running=false;document.getElementById('finalScore').textContent=Math.floor(score);if(score>best){best=Math.floor(score);localStorage.setItem('rhs_best',best);bestEl.textContent=best;document.getElementById('message').textContent='নতুন সেরা স্কোর!';}over.classList.remove('hidden')}
+function loop(){
+ if(!running||paused)return;
+ frame++;score+=.12*speed;speed=1+Math.min(2.5,score/180);scoreEl.textContent=Math.floor(score);speedEl.textContent=speed.toFixed(1)+'x';
+ if(playerY>0||vy>0){playerY+=vy;vy-=.8;if(playerY<0){playerY=0;vy=0}}
+ spawn++;if(spawn>Math.max(28,76-speed*12)){spawn=0;obstacles.push({lane:Math.floor(Math.random()*3),y:175,type:['barrier','cone','box'][Math.floor(Math.random()*3)]})}
+ obstacles.forEach(o=>o.y+=4.2*speed);obstacles=obstacles.filter(o=>o.y<510);
+ for(const o of obstacles){if(o.lane===lane&&o.y>ground-58&&o.y<ground+8&&playerY<35){endGame();break}}
+ draw();if(running&&!paused)requestAnimationFrame(loop)
+}
+function start(){score=0;speed=1;frame=0;spawn=0;obstacles=[];lane=1;playerY=0;vy=0;running=true;paused=false;scoreEl.textContent='0';over.classList.add('hidden');intro.classList.add('hidden');draw();requestAnimationFrame(loop)}
+function pause(){if(!running)return;paused=!paused;document.getElementById('pause').textContent=paused?'Resume':'Pause';if(!paused)requestAnimationFrame(loop);else draw()}
+document.getElementById('start').onclick=start;document.getElementById('play').onclick=start;document.getElementById('again').onclick=start;document.getElementById('pause').onclick=pause;
+document.getElementById('left').onpointerdown=()=>move(-1);document.getElementById('right').onpointerdown=()=>move(1);document.getElementById('jump').onpointerdown=jump;
+window.addEventListener('keydown',e=>{if(['ArrowLeft','ArrowRight','ArrowUp',' ','a','d','w'].includes(e.key))e.preventDefault();if(e.key==='ArrowLeft'||e.key==='a')move(-1);if(e.key==='ArrowRight'||e.key==='d')move(1);if(e.key==='ArrowUp'||e.key===' '||e.key==='w')jump();if(e.key==='Escape')pause()});
+canvas.addEventListener('pointerdown',e=>{if(!running)return;const r=canvas.getBoundingClientRect(),x=e.clientX-r.left;if(x<r.width/3)move(-1);else if(x>r.width*2/3)move(1);else jump()});
+draw();
+})();
+</script>
+</body>
+</html>
